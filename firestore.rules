@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    match /admins/{userId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
+    match /users/{userId} {
+      function ownerUpdateIsValid() {
+        let used = resource.data.get('analysesUsed', 0);
+        let limit = resource.data.get('analysisLimit', 10);
+        let newUsed = request.resource.data.get('analysesUsed', 0);
+        return request.resource.data.get('analysisLimit', 10) == limit
+          && (newUsed == used || (newUsed == used + 1 && used < limit));
+      }
+
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId)
+        && request.resource.data.get('analysisLimit', 10) == 10
+        && request.resource.data.get('analysesUsed', 0) == 0;
+      allow update: if isAdmin() || (isOwner(userId) && ownerUpdateIsValid());
+      allow delete: if isOwner(userId);
+
+      match /testEntries/{entryId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow write: if isOwner(userId);
+      }
+    }
+    match /{path=**}/testEntries/{entryId} {
+      allow read: if isAdmin();
+    }
+  }
+}
