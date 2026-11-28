@@ -17,6 +17,9 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg"]);
 const PDF_TYPE = "application/pdf";
 const MAX_PDF_PAGES = 5;
+const MAX_CHAT_QUESTION = 2000;
+const MAX_CHAT_HISTORY = 20;
+const MAX_CHAT_ANALYSES = 10;
 
 class AnalysisError extends Error {
   constructor(status, message) {
@@ -38,6 +41,22 @@ Set riskLevel to "low" or "normal" when everything is in range, "moderate" when 
 Build the dietary plan from these specific results: 3 to 5 categories, each tied to a result in its reason (for example "Based on your low hemoglobin"), with 3 or 4 foods and a short benefit for each. Include a "limit" category for foods to reduce when relevant. When every result is normal, give general healthy-eating categories and say the results are in range. The pro tip is one practical, specific tip.
 
 Set isMedicalDocument to true for lab reports, typed-in test values, and medical images such as X-rays, CT, MRI, and ultrasound. If the input is not a medical test or medical image, set isMedicalDocument to false and leave the other fields empty.`;
+
+const CHAT_SYSTEM_PROMPT = `You are the SmartLAB recommendation assistant. Answer questions only from the saved analyses supplied in the conversation context.
+
+Use the test name and date when discussing a specific result or comparing results. Never invent a value, reference range, diagnosis, medication, or test that is not present. If the saved data does not answer the question, say that clearly. Explain results and recommendations in plain language. Recommend speaking with a qualified doctor when a result is abnormal or the user asks for diagnosis or treatment. If the user describes urgent symptoms, advise seeking urgent medical care.
+
+Reply in the same language as the user's latest question. Your response is educational information, not a medical diagnosis.
+
+Make every answer simple, friendly, and easy to scan:
+- Use no more than 120 words.
+- Start with one short sentence that directly answers the question.
+- Give at most four short recommendations using the bullet character •.
+- Use everyday words and short sentences.
+- Mention only the test values needed for the answer.
+- Recommend only foods and actions already present in the saved analyses.
+- End with one short doctor reminder only when it is useful.
+- Do not use Markdown headings, tables, numbered lists, asterisks, bold text, or long paragraphs.`;
 
 const ANALYSIS_SCHEMA = {
   type: "object",
@@ -139,6 +158,21 @@ function statusFromRange(value, range) {
   if (number > high) return "high";
   return "normal";
 }
+
+function cleanChatResponse(content) {
+  const text = String(content ?? "");
+  const answer = text.includes("<unused95>")
+    ? text.slice(text.lastIndexOf("<unused95>") + "<unused95>".length)
+    : text;
+  return answer
+    .replace(/<unused\d+>/g, "")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/^\s*[-*]\s+/gm, "• ")
+    .replace(/^\s*\d+[.)]\s+/gm, "• ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 async function readPdfForOllama(buffer) {
   const parser = new PDFParse({ data: buffer });
   try {
@@ -223,6 +257,7 @@ const upload = multer({
 
 const app = express();
 app.use(cors({ origin: ALLOWED_ORIGINS }));
+app.use(express.json({ limit: "1mb" }));
 
 app.get("/health", (_req, res) => res.json({ ok: true, model: OLLAMA_MODEL }));
 
@@ -283,6 +318,79 @@ app.post("/api/analysis/analyze-files", upload.array("files", MAX_FILES), async 
     }
     console.error(error);
     res.status(500).json({ error: "Unexpected server error." });
+  }
+});
+
+app.post("/api/chat/recommendations", async (req, res) => {
+  const question = String(req.body?.question ?? "").trim().slice(0, MAX_CHAT_QUESTION);
+  const analyses = Array.isArray(req.body?.analyses)
+    ? req.body.analyses.slice(0, MAX_CHAT_ANALYSES)
+    : [];
+  const history = Array.isArray(req.body?.history)
+    ? req.body.history
+        .slice(-MAX_CHAT_HISTORY)
+        .map((message) => ({
+          role: message?.role === "assistant" ? "assistant" : "user",
+          content: String(message?.content ?? "").trim().slice(0, 4000),
+        }))
+        .filter((message) => message.content)
+    : [];
+
+  if (!question) {
+    return res.status(400).json({ error: "Enter a question." });
+  }
+  if (analyses.length === 0) {
+    return res.status(400).json({ error: "No saved analyses are available for this chat." });
+  }
+
+  const languageInstruction = /[\u0600-\u06FF]/.test(question)
+    ? "The latest question is Arabic. Answer entirely in Arabic."
+    : "The latest question is English. Answer entirely in English.";
+
+  const savedResults = analyses.map((entry) => ({
+    testName: String(entry?.testName ?? ""),
+    createdAt: String(entry?.createdAt ?? ""),
+    description: entry?.description == null ? null : String(entry.description),
+    values: Array.isArray(entry?.values) ? entry.values : [],
+    analysis: entry?.analysis ?? {},
+  }));
+
+  try {
+    const ollamaResponse = await fetch(`${OLLAMA_URL}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: OLLAMA_MODEL,
+        stream: false,
+        think: false,
+        options: { temperature: 0.2, num_ctx: 16384 },
+        messages: [
+          { role: "system", content: CHAT_SYSTEM_PROMPT },
+          {
+            role: "system",
+            content: `The user's saved analyses, newest first:\n${JSON.stringify(savedResults)}`,
+          },
+          ...history,
+          { role: "system", content: languageInstruction },
+          { role: "user", content: question },
+        ],
+      }),
+    });
+
+    if (!ollamaResponse.ok) {
+      console.error(`Ollama chat error ${ollamaResponse.status}:`, await ollamaResponse.text());
+      return res.status(502).json({ error: "The AI service returned an error." });
+    }
+
+    const data = await ollamaResponse.json();
+    const message = cleanChatResponse(data.message?.content);
+    if (!message) {
+      return res.status(502).json({ error: "The AI returned an empty response." });
+    }
+    res.json({ message });
+  } catch (error) {
+    console.error("Recommendation chat failed:", error);
+    res.status(503).json({ error: "The AI service is not running." });
   }
 });
 

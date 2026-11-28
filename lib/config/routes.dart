@@ -10,6 +10,7 @@ import '../screens/login_screen.dart';
 import '../screens/new_test_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/test_results_screen.dart';
+import '../screens/chat_screen.dart';
 
 GoRouter buildRouter(AuthProvider auth) {
   return GoRouter(
@@ -74,6 +75,11 @@ GoRouter buildRouter(AuthProvider auth) {
               return DietaryRecommendationsScreen(
                   entry: extra is TestEntry ? extra : null);
             },
+          ),
+          GoRoute(
+            path: 'chat',
+            name: 'chat',
+            builder: (context, state) => const ChatScreen(),
           ),
           GoRoute(
             path: 'admin',

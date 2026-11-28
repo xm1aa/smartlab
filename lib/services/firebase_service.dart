@@ -2,12 +2,21 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/user.dart';
 import '../models/test_entry.dart';
+import '../models/chat_message.dart';
 
 class FirebaseService {
   FirebaseAuth get _auth => FirebaseAuth.instance;
   FirebaseFirestore get _firestore => FirebaseFirestore.instance;
 
-  FirebaseService();
+  CollectionReference<Map<String, dynamic>> get _users =>
+      _firestore.collection('users');
+
+  CollectionReference<Map<String, dynamic>> _testEntries(String userId) =>
+      _users.doc(userId).collection('testEntries');
+
+  CollectionReference<Map<String, dynamic>> _chatMessages(String userId) =>
+      _users.doc(userId).collection('chatMessages');
+
   Future<UserModel?> signUp({
     required String email,
     required String username,
@@ -31,10 +40,7 @@ class FirebaseService {
         createdAt: DateTime.now(),
       );
 
-      await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .set(userModel.toJson());
+      await _users.doc(user.uid).set(userModel.toJson());
 
       return userModel;
     } on FirebaseAuthException catch (e) {
@@ -102,16 +108,22 @@ class FirebaseService {
 
   Future<void> deleteAccount(String password) async {
     final user = await _reauthenticate(password);
-    final userDoc = _firestore.collection('users').doc(user.uid);
-    final entries = await userDoc.collection('testEntries').get();
-    for (final doc in entries.docs) {
-      await doc.reference.delete();
-    }
-    await userDoc.delete();
+    await _deleteDocuments(_testEntries(user.uid));
+    await _deleteDocuments(_chatMessages(user.uid));
+    await _users.doc(user.uid).delete();
     try {
       await user.delete();
     } on FirebaseAuthException catch (e) {
       throw Exception(_authMessage(e));
+    }
+  }
+
+  Future<void> _deleteDocuments(
+    CollectionReference<Map<String, dynamic>> collection,
+  ) async {
+    final snapshot = await collection.get();
+    for (final doc in snapshot.docs) {
+      await doc.reference.delete();
     }
   }
 
@@ -128,10 +140,9 @@ class FirebaseService {
       final user = userCredential.user;
       if (user == null) throw Exception('Failed to login');
 
-      final userDoc = await _firestore.collection('users').doc(user.uid).get();
-      if (!userDoc.exists) throw Exception('User data not found');
-
-      return UserModel.fromJson(userDoc.data() as Map<String, dynamic>);
+      final data = (await _users.doc(user.uid).get()).data();
+      if (data == null) throw Exception('User data not found');
+      return UserModel.fromJson(data);
     } on FirebaseAuthException catch (e) {
       throw Exception(_authMessage(e));
     }
@@ -147,9 +158,8 @@ class FirebaseService {
 
   Future<UserModel?> getUserData(String userId) async {
     try {
-      final doc = await _firestore.collection('users').doc(userId).get();
-      if (!doc.exists) return null;
-      return UserModel.fromJson(doc.data() as Map<String, dynamic>);
+      final data = (await _users.doc(userId).get()).data();
+      return data == null ? null : UserModel.fromJson(data);
     } catch (e) {
       throw Exception('Failed to get user data: $e');
     }
@@ -157,14 +167,14 @@ class FirebaseService {
 
   Future<void> updateUserData(UserModel user) async {
     try {
-      await _firestore.collection('users').doc(user.id).set(user.toJson());
+      await _users.doc(user.id).set(user.toJson());
     } catch (e) {
       throw Exception('Failed to update user data: $e');
     }
   }
 
   Future<void> recordAnalysisUsed(String userId) async {
-    await _firestore.collection('users').doc(userId).update({
+    await _users.doc(userId).update({
       'analysesUsed': FieldValue.increment(1),
     });
   }
@@ -179,7 +189,7 @@ class FirebaseService {
   }
 
   Future<List<UserModel>> getAllUsers() async {
-    final snapshot = await _firestore.collection('users').get();
+    final snapshot = await _users.get();
     return snapshot.docs.map((doc) => UserModel.fromJson(doc.data())).toList();
   }
 
@@ -189,20 +199,12 @@ class FirebaseService {
   }
 
   Future<void> setAnalysisLimit(String userId, int limit) async {
-    await _firestore
-        .collection('users')
-        .doc(userId)
-        .update({'analysisLimit': limit});
+    await _users.doc(userId).update({'analysisLimit': limit});
   }
 
   Future<void> saveTestEntry(TestEntry entry) async {
     try {
-      await _firestore
-          .collection('users')
-          .doc(entry.userId)
-          .collection('testEntries')
-          .doc(entry.id)
-          .set(entry.toJson());
+      await _testEntries(entry.userId).doc(entry.id).set(entry.toJson());
     } catch (e) {
       throw Exception('Failed to save test entry: $e');
     }
@@ -210,10 +212,7 @@ class FirebaseService {
 
   Future<List<TestEntry>> getTestEntries(String userId) async {
     try {
-      final snapshot = await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('testEntries')
+      final snapshot = await _testEntries(userId)
           .orderBy('createdAt', descending: true)
           .get();
 
@@ -227,17 +226,51 @@ class FirebaseService {
 
   Future<TestEntry?> getTestEntry(String userId, String entryId) async {
     try {
-      final doc = await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('testEntries')
-          .doc(entryId)
-          .get();
-
-      if (!doc.exists) return null;
-      return TestEntry.fromJson(doc.data() as Map<String, dynamic>);
+      final data = (await _testEntries(userId).doc(entryId).get()).data();
+      return data == null ? null : TestEntry.fromJson(data);
     } catch (e) {
       throw Exception('Failed to get test entry: $e');
     }
+  }
+
+  Future<List<TestEntry>> getRecentAnalyzedTestEntries(String userId) async {
+    final entries = await getTestEntries(userId);
+    return entries.where((entry) => entry.analysis != null).take(10).toList();
+  }
+
+  Stream<List<ChatMessage>> watchChatMessages(String userId) {
+    return _chatMessages(userId)
+        .orderBy('createdAt')
+        .limitToLast(100)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => ChatMessage.fromJson(doc.data()))
+            .toList());
+  }
+
+  Future<ChatMessage> saveChatMessage({
+    required String userId,
+    required String role,
+    required String content,
+  }) async {
+    final reference = _chatMessages(userId).doc();
+    final message = ChatMessage(
+      id: reference.id,
+      role: role,
+      content: content,
+      createdAt: DateTime.now(),
+    );
+    await reference.set(message.toJson());
+    return message;
+  }
+
+  Future<List<ChatMessage>> getRecentChatMessages(String userId) async {
+    final snapshot = await _chatMessages(userId)
+        .orderBy('createdAt', descending: true)
+        .limit(20)
+        .get();
+    return snapshot.docs.reversed
+        .map((doc) => ChatMessage.fromJson(doc.data()))
+        .toList();
   }
 }

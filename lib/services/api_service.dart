@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import '../models/test_entry.dart';
 import '../models/test_result.dart';
+import '../models/chat_message.dart';
 
 class AnalysisFile {
   final String name;
@@ -48,6 +49,44 @@ class ApiService {
             ));
 
   void dispose() => _dio.close(force: true);
+
+  Future<String> chat({
+    required String question,
+    required List<TestEntry> analyses,
+    required List<ChatMessage> history,
+  }) async {
+    try {
+      final response = await _dio.post(
+        '/api/chat/recommendations',
+        data: {
+          'question': question,
+          'history': history.map((message) => message.toApiJson()).toList(),
+          'analyses': analyses
+              .map((entry) => {
+                    'testName': entry.testName,
+                    'createdAt': entry.createdAt.toIso8601String(),
+                    'description': entry.description,
+                    'values':
+                        entry.values.map((value) => value.toJson()).toList(),
+                    'analysis': entry.analysis!.toJson(),
+                  })
+              .toList(),
+        },
+        options: Options(receiveTimeout: const Duration(minutes: 4)),
+      );
+      final data = response.data as Map<String, dynamic>;
+      return data['message'] as String;
+    } on DioException catch (e) {
+      throw _requestError(
+        e,
+        connection:
+            'Cannot reach the AI server. Start it on your Mac and try again.',
+        timeout: 'The AI response timed out. Check Ollama and try again.',
+        fallback: 'The AI could not answer. Please try again.',
+      );
+    }
+  }
+
   Future<AnalysisResult> analyze({
     required String testEntryId,
     required String testName,
@@ -92,22 +131,34 @@ class ApiService {
           .toList();
       return AnalysisResult(TestResultAnalysis.fromJson(data), values);
     } on DioException catch (e) {
-      final body = e.response?.data;
-      if (body is Map && body['error'] is String) {
-        throw Exception(body['error']);
-      }
-      if (e.type == DioExceptionType.connectionError) {
-        throw Exception(
-            'Cannot reach the analysis server. Start the server on your Mac and check API_BASE_URL.');
-      }
-      if (e.type == DioExceptionType.receiveTimeout ||
-          e.type == DioExceptionType.connectionTimeout ||
-          e.type == DioExceptionType.sendTimeout) {
-        throw Exception(
-            'Analysis timed out. Check Ollama on your Mac, then try again.');
-      }
-      throw Exception('Analysis failed. Please try again.');
+      throw _requestError(
+        e,
+        connection:
+            'Cannot reach the analysis server. Start the server on your Mac and check API_BASE_URL.',
+        timeout:
+            'Analysis timed out. Check Ollama on your Mac, then try again.',
+        fallback: 'Analysis failed. Please try again.',
+      );
     }
+  }
+
+  static Exception _requestError(
+    DioException error, {
+    required String connection,
+    required String timeout,
+    required String fallback,
+  }) {
+    final body = error.response?.data;
+    final message = body is Map ? body['error'] : null;
+    if (message is String) return Exception(message);
+    return Exception(switch (error.type) {
+      DioExceptionType.connectionError => connection,
+      DioExceptionType.receiveTimeout ||
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout =>
+        timeout,
+      _ => fallback,
+    });
   }
 
   static String _mimeTypeFor(String fileName) {

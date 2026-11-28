@@ -113,6 +113,7 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) => MultiProvider(
         providers: [
           Provider.value(value: _firebase),
+          Provider.value(value: _api),
           ChangeNotifierProvider.value(value: _auth),
           ChangeNotifierProvider.value(value: _tests),
         ],

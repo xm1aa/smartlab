@@ -190,6 +190,38 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                WhiteCard(
+                  radius: 16,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  onTap: () => context.push('/home/chat'),
+                  child: const Row(
+                    children: [
+                      IconBox(
+                        icon: Icons.auto_awesome_outlined,
+                        background: Tw.indigo100,
+                        color: Tw.indigo600,
+                        size: 24,
+                      ),
+                      SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('AI Recommendation Chat',
+                                style:
+                                    TextStyle(fontSize: 16, color: Tw.gray900)),
+                            Text('Discuss your latest or previous results',
+                                style:
+                                    TextStyle(fontSize: 12, color: Tw.muted)),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right, color: Tw.gray400),
+                    ],
+                  ),
+                ),
                 if (auth.isAdmin) ...[
                   const SizedBox(height: 12),
                   WhiteCard(
