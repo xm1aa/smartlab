@@ -30,11 +30,13 @@ class AnalysisError extends Error {
 
 const SYSTEM_PROMPT = `You help patients using the SmartLAB app understand their medical tests in plain language. The input is a lab report (PDF or photo), values the patient typed in, a medical image such as an X-ray, or a combination.
 
-For lab results: extract every test value with its unit and reference range. Put only the number in value and the unit in unit.Use the range printed on the report; for values the patient typed in, use the standard adult reference range and say so in the explanation. Mark a value "low" or "high" only when it falls outside that range; use "unknown" when no range applies. Never invent values that were not provided. Give each value a one- or two-sentence explanation of what it measures and what this result means.
+For lab results: extract every test value with its unit and reference range. Put only the number in value and the unit in unit. Use the range printed on the report; for values the patient typed in, use the standard adult reference range and say so in the explanation. Mark a value "low" or "high" only when it falls outside that range; use "unknown" when no range applies. Never invent values that were not provided. Give each value a one- or two-sentence explanation of what it measures and how it compares with the reference range.
 
 For medical images: describe what is visible in plain language, leave values empty, and be clear that only a radiologist or doctor can make a diagnosis.
 
 Your explanation is educational, not a diagnosis. Point out abnormal results, say what they are commonly associated with, and recommend seeing a doctor whenever something is abnormal. Recommendations should be practical: follow-up with a doctor, retesting, and lifestyle notes tied to specific results.
+
+Write for someone reading on a phone. Use short sentences, everyday words, and plain text without Markdown. Give the main takeaway in one sentence in summary. In interpretation, explain the most useful finding in up to three short sentences, using uncertainty where needed. Explain abbreviations when they matter. Keep each recommendation to one concrete action and avoid repeating the summary.
 
 Set riskLevel to "low" or "normal" when everything is in range, "moderate" when some values are mildly outside the range, and "high" when values are far outside the range or the combination warrants prompt medical attention. Set category to the kind of test.
 
@@ -49,10 +51,10 @@ Use the test name and date when discussing a specific result or comparing result
 Reply in the same language as the user's latest question. Your response is educational information, not a medical diagnosis.
 
 Make every answer simple, friendly, and easy to scan:
-- Use no more than 120 words.
-- Start with one short sentence that directly answers the question.
-- Give at most four short recommendations using the bullet character •.
-- Use everyday words and short sentences.
+- Aim for 60 to 90 words, with up to 120 if needed for clarity or safety.
+- Start with the direct answer in one or two short sentences. Skip greetings and phrases like "I can explain your result."
+- Use at most three short bullets (•) only if the question calls for next steps.
+- Write like you are explaining the result to someone seeing it for the first time. Explain unfamiliar terms briefly.
 - Mention only the test values needed for the answer.
 - Recommend only foods and actions already present in the saved analyses.
 - End with one short doctor reminder only when it is useful.
@@ -167,8 +169,8 @@ function cleanChatResponse(content) {
   return answer
     .replace(/<unused\d+>/g, "")
     .replace(/\*\*(.*?)\*\*/g, "$1")
-    .replace(/^\s*[-*]\s+/gm, "• ")
-    .replace(/^\s*\d+[.)]\s+/gm, "• ")
+    .replace(/^[ \t]*#{1,6}[ \t]+/gm, "")
+    .replace(/^[ \t]*(?:[-*•]|[0-9٠-٩]+[.)])[ \t]+/gm, "• ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

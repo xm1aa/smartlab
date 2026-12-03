@@ -59,7 +59,7 @@ class TestResultsScreen extends StatelessWidget {
                       Row(
                         children: [
                           const Expanded(
-                            child: Text('AI Analysis Summary',
+                            child: Text('At a glance',
                                 style: TextStyle(
                                     fontSize: 16, color: Colors.white)),
                           ),
@@ -72,13 +72,34 @@ class TestResultsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '${analysis.summary}\n\n${analysis.interpretation}',
+                        analysis.summary,
                         style: const TextStyle(
                             fontSize: 14, height: 1.6, color: Tw.blue100),
                       ),
                     ],
                   ),
                 ),
+                if (analysis.interpretation.trim().isNotEmpty &&
+                    analysis.interpretation.trim() !=
+                        analysis.summary.trim()) ...[
+                  const SizedBox(height: 16),
+                  WhiteCard(
+                    border: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('What this means',
+                            style: TextStyle(fontSize: 16, color: Tw.gray900)),
+                        const SizedBox(height: 8),
+                        Text(
+                          analysis.interpretation,
+                          style: const TextStyle(
+                              fontSize: 14, height: 1.5, color: Tw.gray700),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (entry.values.isNotEmpty) ...[
                   const SizedBox(height: 24),
                   const Text('Test Parameters',
@@ -96,7 +117,7 @@ class TestResultsScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Recommendations',
+                        const Text('What you can do next',
                             style: TextStyle(fontSize: 16, color: Tw.gray900)),
                         const SizedBox(height: 12),
                         for (final r in analysis.recommendations)
