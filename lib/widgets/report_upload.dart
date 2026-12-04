@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
 
+// The box with a dashed border where the user taps to upload the report
 class ReportUploadBox extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -28,6 +29,7 @@ class ReportUploadBox extends StatelessWidget {
   }
 }
 
+// Draws the dashed border around the upload box
 class _DashedBorderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -39,6 +41,7 @@ class _DashedBorderPainter extends CustomPainter {
       ..addRRect(RRect.fromRectAndRadius(
           Offset.zero & size, const Radius.circular(12)));
     for (final metric in path.computeMetrics()) {
+      // draw a 6px line then skip 4px, all around the box
       for (double d = 0; d < metric.length; d += 10) {
         canvas.drawPath(metric.extractPath(d, d + 6), paint);
       }

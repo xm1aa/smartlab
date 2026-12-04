@@ -8,6 +8,7 @@ import '../models/user.dart';
 import '../providers/auth_provider.dart';
 import '../services/firebase_service.dart';
 
+// Admin panel with 3 tabs: statistics, users and tests
 class AdminScreen extends StatefulWidget {
   const AdminScreen({super.key});
 
@@ -27,9 +28,11 @@ class _AdminScreenState extends State<AdminScreen> {
   void initState() {
     super.initState();
     _firebaseService = context.read<FirebaseService>();
+    // only load the data if the user is really an admin
     if (context.read<AuthProvider>().isAdmin) _load();
   }
 
+  // Load all users and all tests together, newest first
   Future<void> _load() async {
     setState(() {
       _isLoading = true;
@@ -50,11 +53,13 @@ class _AdminScreenState extends State<AdminScreen> {
     if (mounted) setState(() => _isLoading = false);
   }
 
+  // Find the username of a test owner
   String _usernameFor(String userId) {
     return _users.where((u) => u.id == userId).firstOrNull?.username ??
         'Unknown user';
   }
 
+  // Popup to change how many analyses a user is allowed
   Future<void> _editLimit(UserModel user) async {
     final controller =
         TextEditingController(text: user.analysisLimit.toString());
@@ -93,6 +98,7 @@ class _AdminScreenState extends State<AdminScreen> {
     controller.dispose();
     if (newLimit == null || newLimit == user.analysisLimit) return;
 
+    // save it in Firestore and update the list on screen
     try {
       await _firebaseService.setAnalysisLimit(user.id, newLimit);
       if (!mounted) return;
@@ -110,6 +116,7 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
+  // Open the results of a test
   void _openEntry(TestEntry entry) {
     if (entry.analysis == null) return;
     context.push('/home/results/${entry.id}', extra: entry);
@@ -117,6 +124,7 @@ class _AdminScreenState extends State<AdminScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // extra check in case a normal user opens this page
     if (!context.watch<AuthProvider>().isAdmin) {
       return Scaffold(
         appBar: AppBar(title: const Text('Admin Panel')),
@@ -172,6 +180,7 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 }
 
+// Statistics tab: number of users, analyses and results by risk level
 class _StatsTab extends StatelessWidget {
   final List<UserModel> users;
   final List<TestEntry> entries;
@@ -182,6 +191,7 @@ class _StatsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final analyzed = entries.where((e) => e.analysis != null).toList();
     final weekAgo = DateTime.now().subtract(const Duration(days: 7));
+    // how many tests for each risk level
     final riskCounts = {
       for (final level in ['low', 'normal', 'moderate', 'high'])
         level: analyzed.where((e) => e.analysis!.riskLevel == level).length,
@@ -220,6 +230,7 @@ class _StatsTab extends StatelessWidget {
   }
 }
 
+// Box with a number and a label
 class _StatCard extends StatelessWidget {
   final String label;
   final int value;
@@ -248,6 +259,7 @@ class _StatCard extends StatelessWidget {
   }
 }
 
+// Progress bar showing how many tests have this risk level
 class _RiskBar extends StatelessWidget {
   final String label;
   final int count;
@@ -297,6 +309,7 @@ class _RiskBar extends StatelessWidget {
   }
 }
 
+// Users tab: each user with their tests. Tap the numbers to edit the limit
 class _UsersTab extends StatelessWidget {
   final List<UserModel> users;
   final List<TestEntry> entries;
@@ -355,6 +368,7 @@ class _UsersTab extends StatelessWidget {
   }
 }
 
+// Tests tab: all tests from all users
 class _TestsTab extends StatelessWidget {
   final List<TestEntry> entries;
   final String Function(String userId) usernameFor;
@@ -387,6 +401,7 @@ class _TestsTab extends StatelessWidget {
   }
 }
 
+// One test row used in both tabs
 class _EntryTile extends StatelessWidget {
   final TestEntry entry;
   final String? subtitlePrefix;
@@ -414,4 +429,5 @@ class _EntryTile extends StatelessWidget {
   }
 }
 
+// date as day/month/year
 String _formatDate(DateTime date) => '${date.day}/${date.month}/${date.year}';

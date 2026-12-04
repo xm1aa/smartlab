@@ -12,6 +12,7 @@ import '../models/upload_limits.dart';
 import '../widgets/test_value_input.dart';
 import '../widgets/report_upload.dart';
 
+// A file the user picked, kept in memory until we send it
 class _PickedFile {
   final String name;
   final Uint8List bytes;
@@ -26,6 +27,7 @@ class _PickedFile {
   }
 }
 
+// Page where the user adds a new test (upload report and/or type values)
 class NewTestScreen extends StatefulWidget {
   const NewTestScreen({super.key});
 
@@ -34,6 +36,7 @@ class NewTestScreen extends StatefulWidget {
 }
 
 class _NewTestScreenState extends State<NewTestScreen> {
+  // Quick buttons to fill the test name
   static const _commonTests = [
     'Complete Blood Count',
     'Lipid Panel',
@@ -46,6 +49,7 @@ class _NewTestScreenState extends State<NewTestScreen> {
   final _testNameController = TextEditingController();
   final _descriptionController = TextEditingController();
   final List<_PickedFile> _files = [];
+  // start with one empty row for typed values
   final List<TestValueInputController> _values = [TestValueInputController()];
   bool _isSubmitting = false;
   bool _isPicking = false;
@@ -60,6 +64,7 @@ class _NewTestScreenState extends State<NewTestScreen> {
     super.dispose();
   }
 
+  // Open the file picker and add the chosen files after checking them
   Future<void> _pickFiles() async {
     if (_isPicking || _isSubmitting) return;
     setState(() => _isPicking = true);
@@ -71,12 +76,14 @@ class _NewTestScreenState extends State<NewTestScreen> {
       final added = <_PickedFile>[];
       for (final file in picked) {
         if (!mounted) return;
+        // skip files that are already added
         if (_files.any((f) => f.name == file.name) ||
             added.any((f) => f.name == file.name)) {
           continue;
         }
         final size = await file.length();
         if (!mounted) return;
+        // first check the size before reading the file
         final error = UploadLimits.validate(
             file.name, size ?? 1, _files.length + added.length);
         if (error != null) {
@@ -85,6 +92,7 @@ class _NewTestScreenState extends State<NewTestScreen> {
         }
         final bytes = await file.readAsBytes();
         if (!mounted) return;
+        // check again with the real size after reading it
         final actualError = UploadLimits.validate(
             file.name, bytes.length, _files.length + added.length);
         if (actualError != null) {
@@ -101,11 +109,13 @@ class _NewTestScreenState extends State<NewTestScreen> {
     }
   }
 
+  // Small popup message at the bottom
   void _toast(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  // Validate the inputs, send everything to the AI, then open the results
   Future<void> _analyze() async {
     if (_isSubmitting || _isPicking) return;
     if (_values.any((row) => row.isPartlyFilled)) {
@@ -116,6 +126,7 @@ class _NewTestScreenState extends State<NewTestScreen> {
     final user = auth.currentUser;
     if (user == null) return;
 
+    // only the rows that are filled
     final typedValues = [
       for (final v in _values.where((v) => v.isFilled))
         TypedValue(
@@ -127,6 +138,7 @@ class _NewTestScreenState extends State<NewTestScreen> {
       _toast('Upload your report or enter at least one test value');
       return;
     }
+    // stop if the user has no analyses left
     if (user.remainingAnalyses <= 0) {
       _toast('You have used all your analyses.');
       return;
@@ -144,6 +156,7 @@ class _NewTestScreenState extends State<NewTestScreen> {
       typedValues: typedValues,
     );
 
+    // count this analysis for the user
     if (entryId != null && auth.currentUser?.id == user.id) {
       try {
         await auth.recordAnalysisUsed();
@@ -155,6 +168,7 @@ class _NewTestScreenState extends State<NewTestScreen> {
     if (!mounted) return;
     setState(() => _isSubmitting = false);
     if (auth.currentUser?.id != user.id) return;
+    // go to the results page of the new test
     if (entryId != null) {
       context.go('/home/results/$entryId');
     } else {
@@ -162,6 +176,7 @@ class _NewTestScreenState extends State<NewTestScreen> {
     }
   }
 
+  // Show the file size as B / KB / MB
   String _formatSize(int bytes) {
     if (bytes < 1024) return '$bytes B';
     if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
@@ -187,6 +202,7 @@ class _NewTestScreenState extends State<NewTestScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                // Common test name chips
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -227,6 +243,7 @@ class _NewTestScreenState extends State<NewTestScreen> {
                 ),
                 const SizedBox(height: 24),
                 const FieldLabel('Upload Files', trailing: OptionalTag()),
+                // Upload box
                 ReportUploadBox(
                   onTap: _isSubmitting || _isPicking ? null : _pickFiles,
                   child: const Column(
@@ -245,6 +262,7 @@ class _NewTestScreenState extends State<NewTestScreen> {
                     ],
                   ),
                 ),
+                // List of the picked files with a preview and a remove button
                 for (final file in _files) ...[
                   const SizedBox(height: 8),
                   Container(
@@ -323,6 +341,7 @@ class _NewTestScreenState extends State<NewTestScreen> {
                   ],
                 ),
                 const SizedBox(height: 4),
+                // One card for each typed value
                 for (var i = 0; i < _values.length; i++) ...[
                   TestValueCard(
                     index: i,
@@ -334,6 +353,7 @@ class _NewTestScreenState extends State<NewTestScreen> {
                   const SizedBox(height: 12),
                 ],
                 const SizedBox(height: 4),
+                // Analyze button
                 BigButton(
                   label: _isSubmitting
                       ? 'Analyzing… this can take a minute'

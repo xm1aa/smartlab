@@ -7,6 +7,7 @@ import '../providers/auth_provider.dart';
 import '../providers/test_provider.dart';
 import '../widgets/ui.dart';
 
+// List of all the user's tests with search and some stats
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
 
@@ -15,6 +16,7 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
+  // the search text
   String _query = '';
 
   @override
@@ -23,6 +25,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
   }
 
+  // Reload the tests from Firestore (also used for pull to refresh)
   Future<void> _refresh() async {
     if (!mounted) return;
     final userId = context.read<AuthProvider>().currentUser?.id;
@@ -35,9 +38,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget build(BuildContext context) {
     final tests = context.watch<TestProvider>();
     final all = tests.testEntries;
+    // Filter by the search text
     final filtered = all
         .where((t) => t.testName.toLowerCase().contains(_query.toLowerCase()))
         .toList();
+    // Count normal tests and tests that need attention
     final analyzed = all.where((t) => t.analysis != null);
     final normal = analyzed.where((t) => !t.analysis!.needsAttention).length;
     final attention = analyzed.where((t) => t.analysis!.needsAttention).length;
@@ -62,6 +67,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(24),
                 itemCount: 1 + filtered.length,
+                // The first item is the stats row, the rest are the tests
                 itemBuilder: (context, index) {
                   if (index > 0) {
                     return Padding(
@@ -122,6 +128,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 }
 
+// Box with a number and a label (Total Tests, Normal...)
 class _Stat extends StatelessWidget {
   final int value;
   final String label;
@@ -146,6 +153,7 @@ class _Stat extends StatelessWidget {
   }
 }
 
+// One test in the history list with its risk level and tags
 class _HistoryCard extends StatelessWidget {
   final TestEntry entry;
 
@@ -154,6 +162,7 @@ class _HistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final analysis = entry.analysis;
+    // Colors for the risk badge
     final (riskBg, riskFg) = switch (analysis?.riskLevel) {
       'high' => (Tw.red100, Tw.red700),
       'moderate' => (Tw.orange100, Tw.orange600),
@@ -219,6 +228,7 @@ class _HistoryCard extends StatelessWidget {
   }
 }
 
+// Small gray/green tag
 class _Tag extends StatelessWidget {
   final String text;
   final Color background;

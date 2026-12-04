@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../providers/test_provider.dart';
 import '../widgets/ui.dart';
 
+// Diet recommendations page, based on the AI analysis of a test
 class DietaryRecommendationsScreen extends StatefulWidget {
   final TestEntry? entry;
 
@@ -20,11 +21,13 @@ class DietaryRecommendationsScreen extends StatefulWidget {
 
 class _DietaryRecommendationsScreenState
     extends State<DietaryRecommendationsScreen> {
+  // which category is open (the first one by default)
   int? _expanded = 0;
 
   @override
   void initState() {
     super.initState();
+    // if we came here without a test and nothing is loaded yet, load the tests
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final tests = context.read<TestProvider>();
       final userId = context.read<AuthProvider>().currentUser?.id;
@@ -34,6 +37,7 @@ class _DietaryRecommendationsScreenState
     });
   }
 
+  // Icon and colors for each food category
   static (IconData, Color, Color) _style(String kind) => switch (kind) {
         'iron' => (Icons.apple, Tw.red100, Tw.red600),
         'omega3' => (Icons.set_meal_outlined, Tw.blue100, Tw.blue600),
@@ -49,6 +53,7 @@ class _DietaryRecommendationsScreenState
   @override
   Widget build(BuildContext context) {
     final tests = context.watch<TestProvider>();
+    // Use the test we got, or the latest test that has a diet plan
     final source = widget.entry ??
         tests.testEntries
             .where((e) => e.analysis?.dietary?.categories.isNotEmpty ?? false)
@@ -79,6 +84,7 @@ class _DietaryRecommendationsScreenState
   }
 }
 
+// The full plan: header, food categories and the pro tip
 class _PlanView extends StatelessWidget {
   final DietaryPlan plan;
   final String testName;
@@ -164,6 +170,7 @@ class _PlanView extends StatelessWidget {
   }
 }
 
+// A food category that opens and closes when tapped
 class _CategoryCard extends StatelessWidget {
   final DietaryCategory category;
   final (IconData, Color, Color) style;
@@ -215,6 +222,7 @@ class _CategoryCard extends StatelessWidget {
               ),
             ),
           ),
+          // the list of foods, only when the card is open
           if (open)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -250,6 +258,7 @@ class _CategoryCard extends StatelessWidget {
   }
 }
 
+// Shown when there is no diet plan yet
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 

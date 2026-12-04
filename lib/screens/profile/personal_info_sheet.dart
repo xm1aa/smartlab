@@ -6,6 +6,7 @@ import '../../models/user.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/ui.dart';
 
+// Sheet to edit the user's personal info
 Future<void> showPersonalInfoSheet(BuildContext context) {
   return showAppSheet(
     context,
@@ -23,6 +24,7 @@ class _PersonalInfoForm extends StatefulWidget {
 }
 
 class _PersonalInfoFormState extends State<_PersonalInfoForm> {
+  // Fill the fields with the current info
   late final UserModel _user = context.read<AuthProvider>().currentUser!;
   late final _first = TextEditingController(
       text: _user.firstName.isEmpty ? _user.username : _user.firstName);
@@ -41,8 +43,10 @@ class _PersonalInfoFormState extends State<_PersonalInfoForm> {
     super.dispose();
   }
 
+  // phone must be 10 digits if it's written
   bool get _phoneInvalid => _phone.text.isNotEmpty && _phone.text.length != 10;
 
+  // Check the inputs and save them to the profile
   Future<void> _save() async {
     final age = int.tryParse(_age.text);
     if (_phoneInvalid || age == null || age <= 0 || age > 120) return;
@@ -62,10 +66,12 @@ class _PersonalInfoFormState extends State<_PersonalInfoForm> {
       return;
     }
     setState(() => _saved = true);
+    // show "Saved!" for a moment then close
     await Future.delayed(const Duration(milliseconds: 800));
     if (mounted) Navigator.of(context).pop();
   }
 
+  // Text field with a small label, the border turns red if the phone is wrong
   Widget _input(String label, TextEditingController c, IconData icon,
       {bool enabled = true,
       TextInputType? type,
@@ -118,6 +124,7 @@ class _PersonalInfoFormState extends State<_PersonalInfoForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Avatar with the first letter of the name
         Center(
           child: Container(
             width: 80,
@@ -140,6 +147,7 @@ class _PersonalInfoFormState extends State<_PersonalInfoForm> {
           ],
         ),
         gap,
+        // email can't be changed here
         _input('Email Address', TextEditingController(text: _user.email),
             Icons.mail_outline,
             enabled: false),

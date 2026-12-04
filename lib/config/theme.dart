@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+// Color palette used across the app (same colors as the Figma design)
 class Tw {
   static const gray50 = Color(0xFFF9FAFB);
   static const gray100 = Color(0xFFF3F4F6);
@@ -53,6 +54,7 @@ class Tw {
   static const sky500 = Color(0xFF0EA5E9);
 }
 
+// App colors and the main theme
 class AppTheme {
   static const Color primaryBlue = Tw.blue600;
   static const Color primaryBlueDark = Tw.blue700;
@@ -73,6 +75,7 @@ class AppTheme {
   static const Color textTertiary = Tw.gray400;
   static const Color divider = Tw.gray100;
 
+  // blue to indigo gradient for the page headers
   static const headerGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -82,6 +85,7 @@ class AppTheme {
   static const actionGradient =
       LinearGradient(colors: [Tw.blue600, Tw.indigo600]);
 
+  // The theme for the whole app: fonts, buttons, inputs, cards...
   static ThemeData get lightTheme {
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),

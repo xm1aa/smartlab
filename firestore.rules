@@ -1,6 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Helper functions used in the rules below
     function signedIn() {
       return request.auth != null;
     }
@@ -12,12 +13,14 @@ service cloud.firestore {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
+    // Admins are added by hand from the Firebase console, nobody can write here from the app
     match /admins/{userId} {
       allow read: if isOwner(userId);
       allow write: if false;
     }
 
     match /users/{userId} {
+      // The user can't change their own limit, and can only add 1 used analysis while under the limit
       function ownerUpdateIsValid() {
         let used = resource.data.get('analysesUsed', 0);
         let limit = resource.data.get('analysisLimit', 10);
@@ -26,22 +29,27 @@ service cloud.firestore {
           && (newUsed == used || (newUsed == used + 1 && used < limit));
       }
 
+      // Users see only their own profile (admins can see everyone)
       allow read: if isOwner(userId) || isAdmin();
+      // New users must start with the default limit and 0 used
       allow create: if isOwner(userId)
         && request.resource.data.get('analysisLimit', 10) == 10
         && request.resource.data.get('analysesUsed', 0) == 0;
       allow update: if isAdmin() || (isOwner(userId) && ownerUpdateIsValid());
       allow delete: if isOwner(userId);
 
+      // Tests: only the owner can write, admin can read
       match /testEntries/{entryId} {
         allow read: if isOwner(userId) || isAdmin();
         allow write: if isOwner(userId);
       }
 
+      // Chat messages are private to the user
       match /chatMessages/{messageId} {
         allow read, write: if isOwner(userId);
       }
     }
+    // Lets the admin panel read the tests of all users at once
     match /{path=**}/testEntries/{entryId} {
       allow read: if isAdmin();
     }

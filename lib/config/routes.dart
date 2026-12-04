@@ -12,19 +12,27 @@ import '../screens/profile_screen.dart';
 import '../screens/test_results_screen.dart';
 import '../screens/chat_screen.dart';
 
+// All the app pages (routes) and where each path goes
 GoRouter buildRouter(AuthProvider auth) {
   return GoRouter(
     initialLocation: '/',
+    // re-check the redirect every time the login state changes
     refreshListenable: auth,
+    // Decides where the user is allowed to go
     redirect: (context, state) {
       final location = state.matchedLocation;
+      // Auth not checked yet, stay on the loading page
       if (!auth.initialized) return location == '/' ? null : '/';
+      // Not logged in, send to the login page
       if (!auth.isAuthenticated) return location == '/login' ? null : '/login';
+      // Only admins can open the admin page
       if (location == '/home/admin' && !auth.isAdmin) return '/home';
+      // Already logged in, skip loading/login and go home
       if (location == '/' || location == '/login') return '/home';
       return null;
     },
     routes: [
+      // Loading page shown while we check if the user is logged in
       GoRoute(
         path: '/',
         builder: (context, state) => const Scaffold(
@@ -40,6 +48,7 @@ GoRouter buildRouter(AuthProvider auth) {
         path: '/home',
         name: 'home',
         builder: (context, state) => const HomeScreen(),
+        // Pages inside home: /home/new-test, /home/history ...
         routes: [
           GoRoute(
             path: 'new-test',
@@ -49,6 +58,7 @@ GoRouter buildRouter(AuthProvider auth) {
           GoRoute(
             path: 'results/:testId',
             name: 'testResults',
+            // The test can be passed directly (extra) so we don't need to reload it
             builder: (context, state) {
               final extra = state.extra;
               return TestResultsScreen(

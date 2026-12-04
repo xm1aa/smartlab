@@ -5,6 +5,7 @@ import multer from "multer";
 import cors from "cors";
 import { PDFParse } from "pdf-parse";
 
+// Settings, can be changed from the .env file
 const PORT = Number(process.env.PORT ?? 3000);
 const OLLAMA_URL = process.env.OLLAMA_URL ?? "http://localhost:11434";
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL ?? "medgemma1.5:4b-it-q8_0";
@@ -12,6 +13,7 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "http://localhost:8765")
   .split(",")
   .map((o) => o.trim());
 
+// Upload limits (same as the app)
 const MAX_FILES = 5;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg"]);
@@ -21,6 +23,7 @@ const MAX_CHAT_QUESTION = 2000;
 const MAX_CHAT_HISTORY = 20;
 const MAX_CHAT_ANALYSES = 10;
 
+// Error with an HTTP status code to send back to the app
 class AnalysisError extends Error {
   constructor(status, message) {
     super(message);
@@ -28,6 +31,7 @@ class AnalysisError extends Error {
   }
 }
 
+// Instructions for the AI when analyzing a lab report
 const SYSTEM_PROMPT = `You help patients using the SmartLAB app understand their medical tests in plain language. The input is a lab report (PDF or photo), values the patient typed in, a medical image such as an X-ray, or a combination.
 
 For lab results: extract every test value with its unit and reference range. Put only the number in value and the unit in unit. Use the range printed on the report; for values the patient typed in, use the standard adult reference range and say so in the explanation. Mark a value "low" or "high" only when it falls outside that range; use "unknown" when no range applies. Never invent values that were not provided. Give each value a one- or two-sentence explanation of what it measures and how it compares with the reference range.
@@ -44,6 +48,7 @@ Build the dietary plan from these specific results: 3 to 5 categories, each tied
 
 Set isMedicalDocument to true for lab reports, typed-in test values, and medical images such as X-rays, CT, MRI, and ultrasound. If the input is not a medical test or medical image, set isMedicalDocument to false and leave the other fields empty.`;
 
+// Instructions for the AI in the chat screen
 const CHAT_SYSTEM_PROMPT = `You are the SmartLAB recommendation assistant. Answer questions only from the saved analyses supplied in the conversation context.
 
 Use the test name and date when discussing a specific result or comparing results. Never invent a value, reference range, diagnosis, medication, or test that is not present. If the saved data does not answer the question, say that clearly. Explain results and recommendations in plain language. Recommend speaking with a qualified doctor when a result is abnormal or the user asks for diagnosis or treatment. If the user describes urgent symptoms, advise seeking urgent medical care.
@@ -60,6 +65,7 @@ Make every answer simple, friendly, and easy to scan:
 - End with one short doctor reminder only when it is useful.
 - Do not use Markdown headings, tables, numbered lists, asterisks, bold text, or long paragraphs.`;
 
+// The JSON shape the AI must return, so the app can read it without problems
 const ANALYSIS_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -130,6 +136,7 @@ const ANALYSIS_SCHEMA = {
   },
 };
 
+// Read the values the user typed in the app (sent as a JSON string)
 function parseTypedValues(raw) {
   if (!raw) return [];
   try {
@@ -148,6 +155,7 @@ function parseTypedValues(raw) {
   }
 }
 
+// Check if a value is low/normal/high using a range like "4.5 - 11"
 function statusFromRange(value, range) {
   const number = Number(value);
   const match = String(range).match(
@@ -161,6 +169,7 @@ function statusFromRange(value, range) {
   return "normal";
 }
 
+// Clean the chat reply from markdown and model tags so it looks good in the app
 function cleanChatResponse(content) {
   const text = String(content ?? "");
   const answer = text.includes("<unused95>")
@@ -175,6 +184,8 @@ function cleanChatResponse(content) {
     .trim();
 }
 
+// The model can't read PDFs directly, so we take the text,
+// or take pictures of the pages if the PDF is scanned
 async function readPdfForOllama(buffer) {
   const parser = new PDFParse({ data: buffer });
   try {
@@ -189,9 +200,11 @@ async function readPdfForOllama(buffer) {
   }
 }
 
+// Send the report to MedGemma through Ollama and get the analysis JSON
 async function analyzeWithOllama(files, patientText) {
   const images = [];
   const reportTexts = [];
+  // PDFs become text or images, photos are sent as base64 images
   for (const file of files) {
     if (file.mimetype === PDF_TYPE) {
       const pdf = await readPdfForOllama(file.buffer);
@@ -212,7 +225,9 @@ async function analyzeWithOllama(files, patientText) {
       body: JSON.stringify({
         model: OLLAMA_MODEL,
         stream: false,
+        // force the answer to follow ANALYSIS_SCHEMA
         format: ANALYSIS_SCHEMA,
+        // temperature 0 so the result is the same each time
         options: { temperature: 0, num_ctx: 16384 },
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
@@ -238,6 +253,7 @@ async function analyzeWithOllama(files, patientText) {
   }
 
   const data = await response.json();
+  // the answer was too long and got cut
   if (data.done_reason === "length") {
     throw new AnalysisError(502, "The analysis was cut off. Try fewer or smaller files.");
   }
@@ -249,6 +265,7 @@ async function analyzeWithOllama(files, patientText) {
   }
 }
 
+// Keep uploads in memory and only accept PDF, PNG and JPEG
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_FILE_BYTES, files: MAX_FILES },
@@ -261,8 +278,10 @@ const app = express();
 app.use(cors({ origin: ALLOWED_ORIGINS }));
 app.use(express.json({ limit: "1mb" }));
 
+// Quick check that the server is running
 app.get("/health", (_req, res) => res.json({ ok: true, model: OLLAMA_MODEL }));
 
+// Main endpoint: analyze the uploaded report and/or typed values
 app.post("/api/analysis/analyze-files", upload.array("files", MAX_FILES), async (req, res) => {
   const files = req.files ?? [];
   const typedValues = parseTypedValues(req.body.values);
@@ -274,6 +293,7 @@ app.post("/api/analysis/analyze-files", upload.array("files", MAX_FILES), async 
   const testEntryId = String(req.body.testEntryId ?? "");
   const description = String(req.body.description ?? "").trim().slice(0, 2000);
 
+  // Text about the test that goes with the files to the AI
   const patientText = [
     `Test name entered by the patient: ${testName || "(not given)"}`,
     description && `Patient's notes: ${description}`,
@@ -289,6 +309,7 @@ app.post("/api/analysis/analyze-files", upload.array("files", MAX_FILES), async 
     if (!analysis.isMedicalDocument) {
       return res.status(422).json({ error: "This doesn't look like a lab report or medical image." });
     }
+    // For values the user typed, keep their exact number and recheck the status ourselves
     for (const value of analysis.values ?? []) {
       const typed = typedValues.find(
         (item) => item.name.toLowerCase() === String(value.name).toLowerCase(),
@@ -323,6 +344,7 @@ app.post("/api/analysis/analyze-files", upload.array("files", MAX_FILES), async 
   }
 });
 
+// Chat endpoint: answers questions about the user's saved tests
 app.post("/api/chat/recommendations", async (req, res) => {
   const question = String(req.body?.question ?? "").trim().slice(0, MAX_CHAT_QUESTION);
   const analyses = Array.isArray(req.body?.analyses)
@@ -345,6 +367,7 @@ app.post("/api/chat/recommendations", async (req, res) => {
     return res.status(400).json({ error: "No saved analyses are available for this chat." });
   }
 
+  // Reply in Arabic if the question has Arabic letters
   const languageInstruction = /[\u0600-\u06FF]/.test(question)
     ? "The latest question is Arabic. Answer entirely in Arabic."
     : "The latest question is English. Answer entirely in English.";
@@ -396,6 +419,7 @@ app.post("/api/chat/recommendations", async (req, res) => {
   }
 });
 
+// Catch upload errors (too many files, file too big...)
 app.use((err, _req, res, _next) => {
   if (err instanceof multer.MulterError) {
     return res.status(400).json({ error: `Upload rejected: ${err.message}` });
@@ -403,6 +427,7 @@ app.use((err, _req, res, _next) => {
   console.error(err);
   res.status(500).json({ error: "Unexpected server error." });
 });
+// Only listen on this machine
 app.listen(PORT, "127.0.0.1", () => {
   console.log(`SmartLAB analysis server on http://localhost:${PORT} using ${OLLAMA_MODEL}`);
 });

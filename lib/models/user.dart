@@ -1,6 +1,9 @@
+// User profile data saved in Firestore (users/{uid})
 class UserModel {
+  // how many analyses a new user gets
   static const int defaultAnalysisLimit = 10;
 
+  // Default notification settings for new users
   static const Map<String, bool> defaultNotificationPrefs = {
     'pushNotifications': true,
     'labResults': true,
@@ -44,17 +47,21 @@ class UserModel {
     this.notificationPrefs = defaultNotificationPrefs,
   });
 
+  // Analyses left, never goes below 0
   int get remainingAnalyses =>
       (analysisLimit - analysesUsed).clamp(0, analysisLimit);
 
+  // Show the full name if we have it, otherwise the username
   String get displayName {
     final full = '$firstName $lastName'.trim();
     return full.isNotEmpty ? full : username;
   }
 
+  // First letter for the avatar circle
   String get initial =>
       displayName.isNotEmpty ? displayName[0].toUpperCase() : '?';
 
+  // Read the user from Firestore data. Missing fields get default values
   factory UserModel.fromJson(Map<String, dynamic> json) {
     final prefs = json['notificationPrefs'] as Map<String, dynamic>?;
     return UserModel(
@@ -71,6 +78,7 @@ class UserModel {
       phone: json['phone'] as String? ?? '',
       city: json['city'] as String? ?? '',
       country: json['country'] as String? ?? '',
+      // start from the defaults and override with the saved prefs
       notificationPrefs: {
         ...defaultNotificationPrefs,
         if (prefs != null) ...prefs.map((k, v) => MapEntry(k, v == true)),
@@ -78,6 +86,7 @@ class UserModel {
     );
   }
 
+  // Convert the user to a map for saving in Firestore
   Map<String, dynamic> toJson() => {
         'id': id,
         'email': email,
@@ -95,6 +104,7 @@ class UserModel {
         'notificationPrefs': notificationPrefs,
       };
 
+  // Make a copy of the user with some fields changed
   UserModel copyWith({
     String? id,
     String? email,

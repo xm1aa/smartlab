@@ -1,12 +1,15 @@
 import 'test_result.dart';
 
+// One value from a lab test, like Hemoglobin 13.5 g/dL
 class TestValue {
   final String id;
   final String name;
   final String value;
   final String unit;
   final String? referenceRange;
+  // low / normal / high / unknown
   final String status;
+  // short explanation of what this value means
   final String? explanation;
 
   TestValue({
@@ -19,6 +22,7 @@ class TestValue {
     this.explanation,
   });
 
+  // Read a value from saved json
   factory TestValue.fromJson(Map<String, dynamic> json) {
     return TestValue(
       id: json['id'] as String,
@@ -62,6 +66,7 @@ class TestValue {
   }
 }
 
+// A full lab test the user added, with its values and the AI analysis
 class TestEntry {
   final String id;
   final String userId;
@@ -71,6 +76,7 @@ class TestEntry {
   final List<String> attachmentUrls;
   final DateTime createdAt;
   final bool isAnalyzed;
+  // null until the test is analyzed
   final TestResultAnalysis? analysis;
 
   TestEntry({
@@ -85,6 +91,7 @@ class TestEntry {
     this.analysis,
   });
 
+  // Read a test from Firestore data
   factory TestEntry.fromJson(Map<String, dynamic> json) {
     return TestEntry(
       id: json['id'] as String,
@@ -105,6 +112,7 @@ class TestEntry {
     );
   }
 
+  // Convert the test to a map for saving
   Map<String, dynamic> toJson() => {
         'id': id,
         'userId': userId,
@@ -117,6 +125,7 @@ class TestEntry {
         'analysis': analysis?.toJson(),
       };
 
+  // Copy the test with some fields changed
   TestEntry copyWith({
     String? id,
     String? userId,

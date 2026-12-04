@@ -5,6 +5,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/test_provider.dart';
 import '../../widgets/ui.dart';
 
+// Sheet for changing the password and deleting the account
 Future<void> showPrivacySheet(BuildContext context) {
   return showAppSheet(
     context,
@@ -25,6 +26,7 @@ class _PrivacyFormState extends State<_PrivacyForm> {
   final _current = TextEditingController();
   final _new = TextEditingController();
   final _confirm = TextEditingController();
+  // show/hide state for each of the 3 password fields
   final _show = [false, false, false];
   bool _updated = false;
   String? _error;
@@ -37,11 +39,13 @@ class _PrivacyFormState extends State<_PrivacyForm> {
     super.dispose();
   }
 
+  // all three fields are filled
   bool get _ready =>
       _current.text.isNotEmpty &&
       _new.text.isNotEmpty &&
       _confirm.text.isNotEmpty;
 
+  // Check the new password then change it in Firebase
   Future<void> _updatePassword() async {
     setState(() => _error = null);
     if (_new.text != _confirm.text) {
@@ -68,6 +72,7 @@ class _PrivacyFormState extends State<_PrivacyForm> {
     if (mounted) setState(() => _updated = false);
   }
 
+  // Ask for the password to confirm, then delete the account and all its data
   Future<void> _deleteAccount() async {
     final password = TextEditingController();
     final confirmed = await showDialog<bool>(
@@ -121,6 +126,7 @@ class _PrivacyFormState extends State<_PrivacyForm> {
     }
   }
 
+  // Password field with a show/hide button
   Widget _passwordField(int i, TextEditingController c, String hint) {
     return TextField(
       controller: c,
@@ -152,6 +158,7 @@ class _PrivacyFormState extends State<_PrivacyForm> {
 
   @override
   Widget build(BuildContext context) {
+    // Password strength based on the length
     final strength = _new.text.isEmpty
         ? null
         : _new.text.length < 6

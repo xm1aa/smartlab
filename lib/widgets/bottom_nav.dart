@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 
+// Bottom navigation bar (Home / History / Profile)
 class BottomNav extends StatelessWidget {
   const BottomNav({super.key});
 
@@ -13,6 +14,7 @@ class BottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // the current page, used to highlight the active tab
     final location = GoRouterState.of(context).matchedLocation;
 
     return Container(
@@ -42,6 +44,7 @@ class BottomNav extends StatelessWidget {
   }
 }
 
+// One button in the bottom bar
 class _NavItem extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -65,6 +68,7 @@ class _NavItem extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // the active icon is a bit bigger
             AnimatedScale(
               scale: active ? 1.1 : 1,
               duration: const Duration(milliseconds: 150),

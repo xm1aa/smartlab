@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../config/theme.dart';
 import '../../widgets/ui.dart';
 
+// Help & Support sheet with FAQs and contact info
 Future<void> showHelpSheet(BuildContext context) {
   return showAppSheet(
     context,
@@ -20,9 +21,12 @@ class _HelpContent extends StatefulWidget {
 }
 
 class _HelpContentState extends State<_HelpContent> {
+  // true = FAQs tab, false = Contact Us tab
   bool _faqTab = true;
+  // which question is open
   int? _open;
 
+  // Tab button
   Widget _tab(String label, bool active, VoidCallback onTap) {
     return Expanded(
       child: Material(
@@ -58,6 +62,7 @@ class _HelpContentState extends State<_HelpContent> {
           ],
         ),
         const SizedBox(height: 16),
+        // Questions list, tap to show the answer
         if (_faqTab)
           for (var i = 0; i < _faqs.length; i++)
             Container(
@@ -110,6 +115,7 @@ class _HelpContentState extends State<_HelpContent> {
                 ],
               ),
             )
+        // Contact tab
         else ...[
           GroupBox(
             children: [
@@ -120,6 +126,7 @@ class _HelpContentState extends State<_HelpContent> {
                 trailing: IconButton(
                   icon: const Icon(Icons.copy, size: 16, color: Tw.gray400),
                   tooltip: 'Copy email',
+                  // copy the email to the clipboard
                   onPressed: () {
                     Clipboard.setData(
                         const ClipboardData(text: 'support@smartlab.app'));
@@ -151,6 +158,7 @@ class _HelpContentState extends State<_HelpContent> {
   }
 }
 
+// Questions and answers shown in the FAQs tab
 const _faqs = [
   (
     'How does SmartLAB analyze my lab results?',

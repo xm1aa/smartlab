@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
 
+// Holds the text fields of one typed value (name, value, unit)
 class TestValueInputController {
   final name = TextEditingController();
   final value = TextEditingController();
   final unit = TextEditingController();
 
+  // name and value are required, unit is optional
   bool get isFilled =>
       name.text.trim().isNotEmpty && value.text.trim().isNotEmpty;
 
+  // true when the user started filling the row but didn't finish
   bool get isPartlyFilled =>
       !isFilled &&
       (name.text.trim().isNotEmpty ||
@@ -22,6 +25,7 @@ class TestValueInputController {
   }
 }
 
+// Card with the inputs for one test value
 class TestValueCard extends StatelessWidget {
   final int index;
   final TestValueInputController row;
@@ -49,6 +53,7 @@ class TestValueCard extends StatelessWidget {
               Expanded(
                   child: Text('Value ${index + 1}',
                       style: const TextStyle(fontSize: 14, color: Tw.muted))),
+              // delete button only shows when there is more than one row
               if (onRemove != null)
                 IconButton(
                     onPressed: onRemove,

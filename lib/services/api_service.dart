@@ -5,6 +5,7 @@ import '../models/test_entry.dart';
 import '../models/test_result.dart';
 import '../models/chat_message.dart';
 
+// A file picked by the user (name + raw bytes) to send to the server
 class AnalysisFile {
   final String name;
   final Uint8List bytes;
@@ -12,6 +13,7 @@ class AnalysisFile {
   AnalysisFile(this.name, this.bytes);
 }
 
+// A value the user typed by hand, like Glucose 95 mg/dL
 class TypedValue {
   final String name;
   final String value;
@@ -22,6 +24,7 @@ class TypedValue {
   Map<String, String> toJson() => {'name': name, 'value': value, 'unit': unit};
 }
 
+// What we get back from the server after analysis
 class AnalysisResult {
   final TestResultAnalysis analysis;
   final List<TestValue> values;
@@ -29,11 +32,14 @@ class AnalysisResult {
   AnalysisResult(this.analysis, this.values);
 }
 
+// Talks to our Node.js server (server/index.js)
 class ApiService {
   final Dio _dio;
+  // Server address. Can be changed with --dart-define=API_BASE_URL=...
   static String get defaultBaseUrl {
     const configuredUrl = String.fromEnvironment('API_BASE_URL');
     if (configuredUrl.isNotEmpty) return configuredUrl;
+    // The android emulator can't use localhost, 10.0.2.2 points to the computer
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:3000';
     }
@@ -44,12 +50,14 @@ class ApiService {
       : _dio = client ??
             Dio(BaseOptions(
               baseUrl: baseUrl ?? defaultBaseUrl,
+              // long timeouts because the AI model can be slow
               connectTimeout: const Duration(seconds: 30),
               receiveTimeout: const Duration(minutes: 4),
             ));
 
   void dispose() => _dio.close(force: true);
 
+  // Ask the chat assistant a question about the user's saved tests
   Future<String> chat({
     required String question,
     required List<TestEntry> analyses,
@@ -59,6 +67,7 @@ class ApiService {
       final response = await _dio.post(
         '/api/chat/recommendations',
         data: {
+          // we send the question, the previous messages and the analyzed tests
           'question': question,
           'history': history.map((message) => message.toApiJson()).toList(),
           'analyses': analyses
@@ -87,6 +96,7 @@ class ApiService {
     }
   }
 
+  // Upload the files and typed values to the server and get the analysis back
   Future<AnalysisResult> analyze({
     required String testEntryId,
     required String testName,
@@ -94,6 +104,7 @@ class ApiService {
     required List<AnalysisFile> files,
     required List<TypedValue> typedValues,
   }) async {
+    // multipart form so we can send files and text together
     final formData = FormData.fromMap({
       'testEntryId': testEntryId,
       'testName': testName,
@@ -121,6 +132,7 @@ class ApiService {
       );
 
       final data = response.data as Map<String, dynamic>;
+      // give each value an id based on the test id and its position
       final values = (data['values'] as List? ?? [])
           .asMap()
           .entries
@@ -142,12 +154,14 @@ class ApiService {
     }
   }
 
+  // Turns a Dio error into a clear message for the user
   static Exception _requestError(
     DioException error, {
     required String connection,
     required String timeout,
     required String fallback,
   }) {
+    // if the server sent its own error message, use it
     final body = error.response?.data;
     final message = body is Map ? body['error'] : null;
     if (message is String) return Exception(message);
@@ -161,6 +175,7 @@ class ApiService {
     });
   }
 
+  // Guess the file type from its extension
   static String _mimeTypeFor(String fileName) {
     final lower = fileName.toLowerCase();
     if (lower.endsWith('.pdf')) return 'application/pdf';

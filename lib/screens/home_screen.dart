@@ -7,6 +7,7 @@ import '../providers/auth_provider.dart';
 import '../providers/test_provider.dart';
 import '../widgets/ui.dart';
 
+// Home page after login
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -18,6 +19,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // load the user's tests after the first frame is drawn
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final user = context.read<AuthProvider>().currentUser;
@@ -32,12 +34,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final user = auth.currentUser;
     final remaining = user?.remainingAnalyses ?? 0;
     final limit = user?.analysisLimit ?? 0;
+    // insight from the latest analyzed test, shown at the bottom
     final insight = tests.latestAnalyzed?.analysis;
 
     return AppShell(
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
+          // Blue header: welcome text, remaining analyses and the main buttons
           Container(
             decoration: const BoxDecoration(
               gradient: AppTheme.headerGradient,
@@ -65,6 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
+                    // avatar with the first letter, opens the profile
                     InkWell(
                       onTap: () => context.go('/home/profile'),
                       customBorder: const CircleBorder(),
@@ -83,6 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
+                // Remaining analyses bar
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -138,6 +144,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
+                // New Test button
                 WhiteCard(
                   radius: 16,
                   onTap: () => context.push('/home/new-test'),
@@ -167,6 +174,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                // Dietary tips and History buttons
                 Row(
                   children: [
                     Expanded(
@@ -191,6 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
+                // Open the AI chat
                 WhiteCard(
                   radius: 16,
                   padding:
@@ -222,6 +231,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
+                // Admin panel button, only for admins
                 if (auth.isAdmin) ...[
                   const SizedBox(height: 12),
                   WhiteCard(
@@ -245,6 +255,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
+          // Recent tests section (last 3)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
             child: Column(
@@ -291,6 +302,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     TestTile(entry: entry),
                     const SizedBox(height: 12),
                   ],
+                // Health insight card from the latest analysis
                 if (insight != null && insight.insights.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Container(
@@ -341,6 +353,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+// Small square button used for Dietary Tips and History
 class _QuickButton extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -372,6 +385,7 @@ class _QuickButton extends StatelessWidget {
   }
 }
 
+// One test in the list. Tap it to open the results (only if it's analyzed)
 class TestTile extends StatelessWidget {
   final TestEntry entry;
 

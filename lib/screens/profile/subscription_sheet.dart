@@ -5,6 +5,7 @@ import '../../models/user.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/ui.dart';
 
+// Sheet that shows the subscription plans
 Future<void> showSubscriptionSheet(BuildContext context) {
   final limit = context.read<AuthProvider>().currentUser?.analysisLimit ??
       UserModel.defaultAnalysisLimit;
@@ -16,6 +17,7 @@ Future<void> showSubscriptionSheet(BuildContext context) {
   );
 }
 
+// Data of one plan
 class _Plan {
   final String id;
   final String name;
@@ -44,6 +46,7 @@ class _SubscriptionContent extends StatefulWidget {
 class _SubscriptionContentState extends State<_SubscriptionContent> {
   String _selected = 'basic';
 
+  // The plans shown to the user (only Basic works for now)
   List<_Plan> get _plans => [
         _Plan('basic', 'Basic', 'Free', '', Icons.bolt, Tw.gray600, Tw.gray100,
             Tw.gray200, false, [
@@ -82,6 +85,7 @@ class _SubscriptionContentState extends State<_SubscriptionContent> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // One card for each plan, tap it to select
         for (final plan in _plans) ...[
           InkWell(
             onTap: () => setState(() => _selected = plan.id),
@@ -198,6 +202,7 @@ class _SubscriptionContentState extends State<_SubscriptionContent> {
           const SizedBox(height: 16),
         ],
         const SizedBox(height: 8),
+        // Paid plans are not ready yet so the button is disabled
         BigButton(
           label: changed ? 'Coming soon' : 'Current Plan Selected',
           color: Tw.gray100,

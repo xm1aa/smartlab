@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 import '../../widgets/ui.dart';
 
+// Payment methods sheet, there are no paid plans yet so it only shows a message
 Future<void> showPaymentSheet(BuildContext context) {
   return showAppSheet(
     context,

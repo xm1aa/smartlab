@@ -9,6 +9,7 @@ import '../services/api_service.dart';
 import '../services/firebase_service.dart';
 import '../widgets/ui.dart';
 
+// Chat page where the user asks the AI about their saved results
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
 
@@ -19,11 +20,14 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
+  // the analyzed tests we send with each question
   List<TestEntry> _analyses = [];
+  // chat messages from Firestore (updates live)
   Stream<List<ChatMessage>>? _messages;
   bool _loading = true;
   bool _sending = false;
   String? _error;
+  // keeps the last failed question so the user can retry
   ({String question, String? messageId})? _failedSend;
 
   @override
@@ -32,6 +36,7 @@ class _ChatScreenState extends State<ChatScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
+  // Load the user's last analyzed tests and start listening to the chat
   Future<void> _load() async {
     if (!mounted) return;
     final userId = context.read<AuthProvider>().currentUser?.id;
@@ -59,6 +64,7 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  // Send a question to the AI. retry = resend the last failed question
   Future<void> _send({bool retry = false}) async {
     final failedSend = retry ? _failedSend : null;
     final question = (failedSend?.question ?? _controller.text).trim();
@@ -76,6 +82,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final api = context.read<ApiService>();
     var messageId = failedSend?.messageId;
     try {
+      // Save the user's question first (skip if it's a retry, it's already saved)
       if (messageId == null) {
         final saved = await firebase.saveChatMessage(
           userId: userId,
@@ -84,17 +91,20 @@ class _ChatScreenState extends State<ChatScreen> {
         );
         messageId = saved.id;
       }
+      // Previous messages so the AI knows the conversation
       final history = await firebase.getRecentChatMessages(userId);
       final answer = await api.chat(
         question: question,
         analyses: _analyses,
         history: history.where((message) => message.id != messageId).toList(),
       );
+      // Save the AI answer, the StreamBuilder will show it automatically
       await firebase.saveChatMessage(
         userId: userId,
         role: 'assistant',
         content: answer,
       );
+    // keep the question so the Retry button can send it again
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -106,6 +116,7 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  // What to show in the middle of the page
   Widget _buildChatBody() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_analyses.isNotEmpty) return _buildConversation();
@@ -120,6 +131,7 @@ class _ChatScreenState extends State<ChatScreen> {
     return _EmptyChat(onRetry: _load);
   }
 
+  // Scroll to the newest message
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
@@ -155,6 +167,7 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  // The list of messages
   Widget _buildConversation() {
     return StreamBuilder<List<ChatMessage>>(
       stream: _messages,
@@ -181,6 +194,7 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  // The bottom part: error message + text field + send button
   Widget _buildComposer() {
     return Material(
       color: Colors.white,
@@ -256,6 +270,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 }
 
+// Info box at the top of the chat
 class _ChatIntroduction extends StatelessWidget {
   const _ChatIntroduction();
 
@@ -286,6 +301,7 @@ class _ChatIntroduction extends StatelessWidget {
   }
 }
 
+// One chat bubble. User messages are blue on the right, AI on the left
 class _MessageBubble extends StatelessWidget {
   final ChatMessage message;
 
@@ -320,6 +336,7 @@ class _MessageBubble extends StatelessWidget {
   }
 }
 
+// Shown while waiting for the AI answer
 class _ThinkingBubble extends StatelessWidget {
   const _ThinkingBubble();
 
@@ -346,6 +363,7 @@ class _ThinkingBubble extends StatelessWidget {
   }
 }
 
+// Shown when the user has no analyzed tests yet
 class _EmptyChat extends StatelessWidget {
   final Future<void> Function() onRetry;
 

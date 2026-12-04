@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
 
+// Login and sign up page (both in the same screen with tabs)
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -13,6 +14,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  // true = login tab, false = sign up tab
   bool _isLogin = true;
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -22,6 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _showPassword = false;
   bool _showConfirmPassword = false;
   String? _error;
+  // green message, like after sending the reset email
   String? _notice;
 
   @override
@@ -34,6 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  // Switch between the login and sign up tabs
   void _setMode(bool isLogin) {
     setState(() {
       _isLogin = isLogin;
@@ -42,6 +46,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
+  // Called when the user presses Login / Create Account
   Future<void> _submit() async {
     if (context.read<AuthProvider>().isLoading) return;
     setState(() {
@@ -61,6 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_isLogin) {
       ok = await auth.login(email: email, password: password);
     } else {
+      // extra checks for sign up
       if (password != _confirmPasswordController.text) {
         setState(() => _error = 'Passwords do not match');
         return;
@@ -91,6 +97,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  // Send a reset password link to the email written in the field
   Future<void> _forgotPassword() async {
     final email = _emailController.text.trim();
     if (email.isEmpty) {
@@ -109,6 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
+  // Reusable text field with a label and icon
   Widget _field({
     required String label,
     required TextEditingController controller,
@@ -138,6 +146,7 @@ class _LoginScreenState extends State<LoginScreen> {
             decoration: InputDecoration(
               hintText: hint,
               prefixIcon: Icon(icon, size: 20),
+              // eye button to show/hide the password
               suffixIcon: onToggleObscure == null
                   ? null
                   : IconButton(
@@ -155,6 +164,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  // One tab button (Login / Sign Up)
   Widget _tab(String label, bool active, VoidCallback onTap) {
     return Expanded(
       child: GestureDetector(
@@ -206,6 +216,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 constraints: const BoxConstraints(maxWidth: 480),
                 child: Column(
                   children: [
+                    // Logo and app name
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -239,6 +250,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          // Login / Sign Up tabs
                           Container(
                             padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
@@ -253,6 +265,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           const SizedBox(height: 24),
+                          // These fields only show in sign up mode
                           if (!_isLogin)
                             _field(
                               label: 'Username',
@@ -296,6 +309,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ],
                             ),
                           ],
+                          // error or success message
                           if (_error != null)
                             _Message(text: _error!, error: true),
                           if (_notice != null)
@@ -344,6 +358,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
+// Small red (error) or green (success) message box
 class _Message extends StatelessWidget {
   final String text;
   final bool error;

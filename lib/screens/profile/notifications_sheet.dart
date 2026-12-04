@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/ui.dart';
 
+// Sheet where the user turns notifications on and off
 Future<void> showNotificationsSheet(BuildContext context) {
   return showAppSheet(
     context,
@@ -20,10 +21,12 @@ class _NotificationsForm extends StatefulWidget {
 }
 
 class _NotificationsFormState extends State<_NotificationsForm> {
+  // copy of the user's settings so we only save when they press Save
   late final Map<String, bool> _prefs = {
     ...context.read<AuthProvider>().currentUser!.notificationPrefs
   };
 
+  // Groups of settings: (key, icon, title, description)
   static const _groups = [
     (
       'General',
@@ -95,6 +98,7 @@ class _NotificationsFormState extends State<_NotificationsForm> {
     ),
   ];
 
+  // Save the settings in the user's profile then close the sheet
   Future<void> _save() async {
     final auth = context.read<AuthProvider>();
     final ok = await auth

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+// A food suggestion and why it helps
 class Food {
   final String name;
   final String benefit;
@@ -13,6 +14,7 @@ class Food {
   Map<String, dynamic> toJson() => {'name': name, 'benefit': benefit};
 }
 
+// A group of foods in the diet plan (e.g. foods to eat more of)
 class DietaryCategory {
   final String title;
   final String kind;
@@ -43,6 +45,7 @@ class DietaryCategory {
       };
 }
 
+// The dietary recommendations for a test
 class DietaryPlan {
   final List<DietaryCategory> categories;
   final String proTip;
@@ -62,6 +65,7 @@ class DietaryPlan {
       };
 }
 
+// The AI analysis result for a test
 class TestResultAnalysis {
   final String id;
   final String testEntryId;
@@ -69,6 +73,7 @@ class TestResultAnalysis {
   final String interpretation;
   final List<String> insights;
   final List<String> recommendations;
+  // low / normal / moderate / high
   final String riskLevel;
   final String category;
   final DietaryPlan? dietary;
@@ -87,8 +92,10 @@ class TestResultAnalysis {
     required this.createdAt,
   });
 
+  // true when the results need the user's attention
   bool get needsAttention => riskLevel == 'moderate' || riskLevel == 'high';
 
+  // Read the analysis from saved json, with defaults for missing fields
   factory TestResultAnalysis.fromJson(Map<String, dynamic> json) {
     return TestResultAnalysis(
       id: json['id'] as String,
@@ -120,6 +127,7 @@ class TestResultAnalysis {
         'createdAt': createdAt.toIso8601String(),
       };
 
+  // Color used in the UI for each risk level
   Color getRiskColor() {
     switch (riskLevel) {
       case 'low':

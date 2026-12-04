@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/user.dart';
 import '../services/firebase_service.dart';
 
+// Handles login, signup, logout and the current user's data
 class AuthProvider extends ChangeNotifier {
   final FirebaseService _firebaseService;
   int _sessionVersion = 0;
@@ -23,6 +24,7 @@ class AuthProvider extends ChangeNotifier {
   String? get error => _error;
   bool get isAuthenticated => _currentUser != null;
 
+  // Listen to Firebase login changes (app start, login, logout)
   AuthProvider({required FirebaseService firebaseService})
       : _firebaseService = firebaseService {
     try {
@@ -33,11 +35,13 @@ class AuthProvider extends ChangeNotifier {
       _initialized = true;
     }
   }
+  // Runs whenever the Firebase user changes
   Future<void> _onAuthChanged(User? firebaseUser) async {
     final version = ++_sessionVersion;
     if (firebaseUser == null) {
       _currentUser = null;
       _isAdmin = false;
+    // A new user logged in, load their profile from Firestore
     } else if (_currentUser?.id != firebaseUser.uid) {
       _currentUser = null;
       _isAdmin = false;
@@ -66,15 +70,19 @@ class AuthProvider extends ChangeNotifier {
     super.dispose();
   }
 
+  // Clean up the error text before showing it
   static String _message(Object e) =>
       e.toString().replaceFirst('Exception: ', '');
 
+  // Check if the current user is an admin
   Future<void> _loadAdminStatus() async {
     final user = _currentUser;
     final isAdmin = user != null && await _firebaseService.isAdmin(user.id);
     if (!_disposed && _currentUser?.id == user?.id) _isAdmin = isAdmin;
   }
 
+  // Helper that runs an action with loading state and error handling.
+  // Returns true if it worked
   Future<bool> _run(Future<void> Function() action) async {
     if (_isLoading || _disposed) return false;
     _isLoading = true;
@@ -92,6 +100,7 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  // Create a new account
   Future<bool> signup({
     required String email,
     required String username,
@@ -109,6 +118,7 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
+  // Log in with email and password
   Future<bool> login({required String email, required String password}) {
     return _run(() async {
       _currentUser =
@@ -125,6 +135,7 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
+  // Send a reset password email
   Future<bool> sendPasswordReset(String email) {
     return _run(() => _firebaseService.sendPasswordReset(email));
   }
@@ -137,6 +148,7 @@ class AuthProvider extends ChangeNotifier {
         ));
   }
 
+  // Delete the account (needs the password again)
   Future<bool> deleteAccount(String password) {
     return _run(() async {
       await _firebaseService.deleteAccount(password);
@@ -152,6 +164,7 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
+  // Increase the used analyses count after a successful analysis
   Future<void> recordAnalysisUsed() async {
     final user = _currentUser;
     if (user == null) return;

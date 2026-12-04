@@ -1,8 +1,10 @@
+// Shared widgets used in many screens
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import 'bottom_nav.dart';
 
+// Base layout for the pages: gray background, max width and the bottom bar
 class AppShell extends StatelessWidget {
   final Widget body;
   final bool showNav;
@@ -17,6 +19,7 @@ class AppShell extends StatelessWidget {
         top: false,
         bottom: true,
         child: Center(
+            // limit the width so the app looks fine on web and tablets
             child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 800),
           child: body,
@@ -27,6 +30,7 @@ class AppShell extends StatelessWidget {
   }
 }
 
+// Go back to the previous page, or to home if there is nothing to go back to
 void goBack(BuildContext context) {
   if (context.canPop()) {
     context.pop();
@@ -35,6 +39,7 @@ void goBack(BuildContext context) {
   }
 }
 
+// White header at the top of a page with a back button and a title
 class PageHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -98,6 +103,7 @@ class PageHeader extends StatelessWidget {
   }
 }
 
+// Icon inside a colored rounded square
 class IconBox extends StatelessWidget {
   final IconData icon;
   final Color background;
@@ -125,6 +131,7 @@ class IconBox extends StatelessWidget {
   }
 }
 
+// Small rounded label (used for status and risk level)
 class Pill extends StatelessWidget {
   final String text;
   final Color background;
@@ -159,6 +166,7 @@ class Pill extends StatelessWidget {
   }
 }
 
+// White card that can be tapped
 class WhiteCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -190,6 +198,7 @@ class WhiteCard extends StatelessWidget {
   }
 }
 
+// Small gray title above a group of settings
 class SectionLabel extends StatelessWidget {
   final String text;
 
@@ -208,6 +217,7 @@ class SectionLabel extends StatelessWidget {
   }
 }
 
+// Rounded box that puts its children under each other with dividers
 class GroupBox extends StatelessWidget {
   final List<Widget> children;
   final Color color;
@@ -233,6 +243,7 @@ class GroupBox extends StatelessWidget {
   }
 }
 
+// Label above an input field
 class FieldLabel extends StatelessWidget {
   final String text;
   final Widget? trailing;
@@ -259,6 +270,7 @@ class FieldLabel extends StatelessWidget {
   }
 }
 
+// The small "Optional" tag next to a label
 class OptionalTag extends StatelessWidget {
   const OptionalTag({super.key});
 
@@ -274,6 +286,7 @@ class OptionalTag extends StatelessWidget {
   }
 }
 
+// Large full width button, can show a loading spinner or a gradient
 class BigButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -339,6 +352,7 @@ class BigButton extends StatelessWidget {
   }
 }
 
+// Bottom sheet used for the profile pages (title, close button and content)
 Future<T?> showAppSheet<T>(
   BuildContext context, {
   required String title,
@@ -357,6 +371,7 @@ Future<T?> showAppSheet<T>(
     constraints:
         BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.92),
     builder: (sheetContext) => Padding(
+      // move the sheet up when the keyboard opens
       padding: EdgeInsets.only(
           bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
       child: Column(
@@ -416,6 +431,7 @@ Future<T?> showAppSheet<T>(
   );
 }
 
+// One row in the settings (icon, title, description and something on the right)
 class SettingRow extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -480,8 +496,10 @@ class SettingRow extends StatelessWidget {
   }
 }
 
+// Date as yyyy-mm-dd
 String formatDate(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+// First letter capital, e.g. high -> High
 String capitalize(String s) =>
     s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';

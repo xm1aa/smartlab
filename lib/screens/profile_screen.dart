@@ -11,9 +11,11 @@ import 'profile/payment_sheet.dart';
 import 'profile/help_sheet.dart';
 import 'profile/subscription_sheet.dart';
 
+// Profile page: user info, settings menu, subscription and logout
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
+  // Clear the loaded tests then log out (the router sends the user to login)
   Future<void> _logout(BuildContext context) async {
     context.read<TestProvider>().clear();
     await context.read<AuthProvider>().logout();
@@ -27,6 +29,7 @@ class ProfileScreen extends StatelessWidget {
       return const AppShell(body: Center(child: CircularProgressIndicator()));
     }
 
+    // Menu items: icon, title, and the sheet that opens
     final menu = [
       (
         Icons.person_outline,
@@ -51,6 +54,7 @@ class ProfileScreen extends StatelessWidget {
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
+          // Header with avatar, name and email
           Container(
             decoration: const BoxDecoration(gradient: AppTheme.headerGradient),
             padding: EdgeInsets.fromLTRB(
@@ -110,6 +114,7 @@ class ProfileScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Account details card
                 WhiteCard(
                   radius: 16,
                   child: Column(
@@ -136,6 +141,7 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 24),
+                // Settings menu
                 Material(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
@@ -168,6 +174,7 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 24),
+                // Subscription card
                 WhiteCard(
                   radius: 16,
                   child: Column(
@@ -209,6 +216,7 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 24),
+                // Logout button
                 Material(
                   color: Tw.red50,
                   borderRadius: BorderRadius.circular(12),
@@ -242,6 +250,7 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
+// One row in the account details (icon, label, value)
 class _DetailRow extends StatelessWidget {
   final IconData icon;
   final String label;
