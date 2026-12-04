@@ -172,6 +172,9 @@ function statusFromRange(value, range) {
 // Clean the chat reply from markdown and model tags so it looks good in the app
 function cleanChatResponse(content) {
   const text = String(content ?? "");
+  // MedGemma writes its thinking first (<unused94>) and the real answer after <unused95>.
+  // If the answer part is missing, the reply was cut off while thinking, so return nothing
+  if (text.includes("<unused94>") && !text.includes("<unused95>")) return "";
   const answer = text.includes("<unused95>")
     ? text.slice(text.lastIndexOf("<unused95>") + "<unused95>".length)
     : text;
@@ -181,7 +184,91 @@ function cleanChatResponse(content) {
     .replace(/^[ \t]*#{1,6}[ \t]+/gm, "")
     .replace(/^[ \t]*(?:[-*•]|[0-9٠-٩]+[.)])[ \t]+/gm, "• ")
     .replace(/\n{3,}/g, "\n\n")
+    .split("\n")
+    // drop lines that are raw data, and lines the model repeated
+    .filter((line, i, lines) => {
+      const t = line.trim();
+      if (/^[[{]/.test(t) && /[\]}]$/.test(t)) return false;
+      return !t || lines.findIndex((l) => l.trim() === t) === i;
+    })
+    .join("\n")
     .trim();
+}
+
+// true if most of the letters in the text are Arabic
+function isArabic(text) {
+  const arabic = (String(text).match(/[؀-ۿ]/g) ?? []).length;
+  const latin = (String(text).match(/[A-Za-z]/g) ?? []).length;
+  return arabic > latin;
+}
+
+/// Send messages to the chat model and return the cleaned answer ("" if it failed).
+// We build the Gemma prompt ourselves and start the reply with the thinking tag,
+// because MedGemma gives much more accurate answers when it thinks first.
+// Tries twice, in case the model spends all its length on thinking the first time
+async function askChatModel(messages) {
+  const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
+  const turns = messages.filter((m) => m.role !== "system");
+  const prompt =
+    turns
+      .map((m, i) => {
+        const role = m.role === "assistant" ? "model" : "user";
+        // the instructions go inside the first user message (Gemma has no system role)
+        const content = i === 0 && system ? `${system}\n\n${m.content}` : m.content;
+        return `<start_of_turn>${role}\n${content}<end_of_turn>\n`;
+      })
+      .join("") + "<start_of_turn>model\n<unused94>thought\n";
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await fetch(`${OLLAMA_URL}/api/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: OLLAMA_MODEL,
+        raw: true,
+        stream: false,
+        prompt,
+        // temperature 0 keeps the answers exact, enough length for the thinking + the answer,
+        // and repeat_penalty stops endless repeating
+        options: { temperature: 0, num_ctx: 8192, num_predict: 2000, repeat_penalty: 1.1, stop: ["<end_of_turn>"] },
+      }),
+    });
+    if (!response.ok) {
+      console.error(`Ollama chat error ${response.status}:`, await response.text());
+      throw new AnalysisError(502, "The AI service returned an error.");
+    }
+    const data = await response.json();
+    // no <unused95> means it never finished thinking, so there is no answer yet
+    if (!String(data.response).includes("<unused95>")) continue;
+    const answer = cleanChatResponse(data.response);
+    if (answer) return answer;
+  }
+  return "";
+}
+
+// Turn the saved tests into short readable text for the chat model
+function formatResultsForChat(analyses) {
+  return analyses
+    .map((entry, i) => {
+      const a = entry?.analysis ?? {};
+      const values = (Array.isArray(entry?.values) ? entry.values : [])
+        .map((v) => `- ${v.name}: ${v.value} ${v.unit ?? ""} (normal ${v.referenceRange || "n/a"}, ${v.status})`.trim())
+        .join("\n");
+      const date = String(entry?.createdAt ?? "").slice(0, 10);
+      return [
+        `Test ${i + 1}: ${entry?.testName ?? ""} (${date}), risk: ${a.riskLevel ?? "unknown"}`,
+        entry?.description && `Patient note: ${entry.description}`,
+        a.summary && `Summary: ${a.summary}`,
+        a.interpretation && `Meaning: ${a.interpretation}`,
+        values && `Values:\n${values}`,
+        a.recommendations?.length && `Recommendations: ${a.recommendations.join(" ")}`,
+        a.dietary?.categories?.length &&
+          `Foods: ${a.dietary.categories.map((c) => `${c.title} (${(c.foods ?? []).map((f) => f.name).join(", ")})`).join("; ")}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+    })
+    .join("\n\n");
 }
 
 // The model can't read PDFs directly, so we take the text,
@@ -357,7 +444,8 @@ app.post("/api/chat/recommendations", async (req, res) => {
           role: message?.role === "assistant" ? "assistant" : "user",
           content: String(message?.content ?? "").trim().slice(0, 4000),
         }))
-        .filter((message) => message.content)
+        // skip empty messages and old replies that were raw data
+        .filter((message) => message.content && !/^[[{]/.test(message.content))
     : [];
 
   if (!question) {
@@ -367,53 +455,44 @@ app.post("/api/chat/recommendations", async (req, res) => {
     return res.status(400).json({ error: "No saved analyses are available for this chat." });
   }
 
-  // Reply in Arabic if the question has Arabic letters
-  const languageInstruction = /[\u0600-\u06FF]/.test(question)
-    ? "The latest question is Arabic. Answer entirely in Arabic."
-    : "The latest question is English. Answer entirely in English.";
+  // The model only reads the instructions before the first user message,
+  // so the history must start with a user message
+  while (history.length > 0 && history[0].role !== "user") history.shift();
 
-  const savedResults = analyses.map((entry) => ({
-    testName: String(entry?.testName ?? ""),
-    createdAt: String(entry?.createdAt ?? ""),
-    description: entry?.description == null ? null : String(entry.description),
-    values: Array.isArray(entry?.values) ? entry.values : [],
-    analysis: entry?.analysis ?? {},
-  }));
+  // The saved results go with the question itself so the model always sees them
+  const prompt = [
+    `My saved test results, newest first:\n\n${formatResultsForChat(analyses)}`,
+    `My question: ${question}`,
+    "Use only the results above. Do not mention any test or value that is not listed there. Do not repeat the data, just answer the question in a few short sentences.",
+    isArabic(question) ? "Write the final answer in Arabic only." : "Write the final answer in English only.",
+  ].join("\n\n");
 
   try {
-    const ollamaResponse = await fetch(`${OLLAMA_URL}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: OLLAMA_MODEL,
-        stream: false,
-        think: false,
-        options: { temperature: 0.2, num_ctx: 16384 },
-        messages: [
-          { role: "system", content: CHAT_SYSTEM_PROMPT },
-          {
-            role: "system",
-            content: `The user's saved analyses, newest first:\n${JSON.stringify(savedResults)}`,
-          },
-          ...history,
-          { role: "system", content: languageInstruction },
-          { role: "user", content: question },
-        ],
-      }),
-    });
+    let message = await askChatModel([
+      { role: "system", content: CHAT_SYSTEM_PROMPT },
+      ...history,
+      { role: "user", content: prompt },
+    ]);
 
-    if (!ollamaResponse.ok) {
-      console.error(`Ollama chat error ${ollamaResponse.status}:`, await ollamaResponse.text());
-      return res.status(502).json({ error: "The AI service returned an error." });
+    // The model usually answers in English because the results are in English,
+    // so if the question was Arabic and the answer isn't, translate the answer
+    if (message && isArabic(question) && !isArabic(message)) {
+      message = await askChatModel([
+        {
+          role: "user",
+          content: `Translate this medical text into simple Arabic. Translate it exactly, sentence by sentence. Do not add, remove or change any information. Write only the Arabic translation as plain text, with no title, notes, bullet points or stars.\n\n${message}`,
+        },
+      ]) || message;
     }
 
-    const data = await ollamaResponse.json();
-    const message = cleanChatResponse(data.message?.content);
     if (!message) {
-      return res.status(502).json({ error: "The AI returned an empty response." });
+      return res.status(502).json({ error: "The AI could not finish its answer. Please try again." });
     }
     res.json({ message });
   } catch (error) {
+    if (error instanceof AnalysisError) {
+      return res.status(error.status).json({ error: error.message });
+    }
     console.error("Recommendation chat failed:", error);
     res.status(503).json({ error: "The AI service is not running." });
   }
