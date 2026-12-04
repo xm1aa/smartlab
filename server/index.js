@@ -49,9 +49,11 @@ Build the dietary plan from these specific results: 3 to 5 categories, each tied
 Set isMedicalDocument to true for lab reports, typed-in test values, and medical images such as X-rays, CT, MRI, and ultrasound. If the input is not a medical test or medical image, set isMedicalDocument to false and leave the other fields empty.`;
 
 // Instructions for the AI in the chat screen
-const CHAT_SYSTEM_PROMPT = `You are the SmartLAB recommendation assistant. Answer questions only from the saved analyses supplied in the conversation context.
+const CHAT_SYSTEM_PROMPT = `You are the SmartLAB recommendation assistant. You help the user understand their saved analyses, which are supplied in the conversation context.
 
-Use the test name and date when discussing a specific result or comparing results. Never invent a value, reference range, diagnosis, medication, or test that is not present. If the saved data does not answer the question, say that clearly. Explain results and recommendations in plain language. Recommend speaking with a qualified doctor when a result is abnormal or the user asks for diagnosis or treatment. If the user describes urgent symptoms, advise seeking urgent medical care.
+For anything about the user's own results, use only the saved analyses. Use the test name and date when discussing a specific result or comparing results. Never invent a value, reference range, diagnosis, medication, or test result that is not present; if a result is not in the saved data, say so clearly.
+
+For general health questions (for example what a term means, how often a test like this is usually repeated, or healthy habits), give short, general, widely accepted guidance even if the saved data does not mention it, and say it is general advice and the doctor decides what fits the user. Do not just reply that the data does not mention it. Explain results and recommendations in plain language. Recommend speaking with a qualified doctor when a result is abnormal or the user asks for diagnosis or treatment. If the user describes urgent symptoms, advise seeking urgent medical care.
 
 Reply in the same language as the user's latest question. Your response is educational information, not a medical diagnosis.
 
@@ -61,7 +63,8 @@ Make every answer simple, friendly, and easy to scan:
 - Use at most three short bullets (•) only if the question calls for next steps.
 - Write like you are explaining the result to someone seeing it for the first time. Explain unfamiliar terms briefly.
 - Mention only the test values needed for the answer.
-- Recommend only foods and actions already present in the saved analyses.
+- Prefer the foods and actions already in the saved analyses; anything else must be general, safe advice.
+- If the user repeats or rephrases a question, answer it again in a more helpful way instead of repeating your last reply.
 - End with one short doctor reminder only when it is useful.
 - Do not use Markdown headings, tables, numbered lists, asterisks, bold text, or long paragraphs.`;
 
@@ -463,7 +466,7 @@ app.post("/api/chat/recommendations", async (req, res) => {
   const prompt = [
     `My saved test results, newest first:\n\n${formatResultsForChat(analyses)}`,
     `My question: ${question}`,
-    "Use only the results above. Do not mention any test or value that is not listed there. Do not repeat the data, just answer the question in a few short sentences.",
+    "About my own results, use only the results above and never invent a value or a test I don't have. If my question is general and the answer is not in my results, do not stop at saying it is not there: answer it from general medical knowledge and say it is general advice. For example, if I ask how often to repeat tests, say that healthy adults usually do routine checkups about once a year, more often if a doctor asks or a result is abnormal. If I say I am asking you, it means I want your general advice. Do not repeat the data, just answer the question in a few short sentences.",
     isArabic(question) ? "Write the final answer in Arabic only." : "Write the final answer in English only.",
   ].join("\n\n");
 
